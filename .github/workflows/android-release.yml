@@ -1,9 +1,14 @@
 name: Build Android APK and Release
 
 # How to use:
-#  1. Go to Actions > "Build Android APK and Release" > "Run workflow", type a version (e.g. 0.1.0).
+#  1. Go to Actions > "Build Android APK and Release" > "Run workflow", type a version (e.g. 0.1.1).
 #     -> builds the APK and publishes release "v<version>" with the APK attached.
 #  2. Or push a tag like v0.2.0 -> same build, release named after the tag.
+#
+# Unity activation: Personal licence with the account e-mail and password only (no .ulf file).
+# Required secrets: UNITY_EMAIL, UNITY_PASSWORD.
+# The Unity editor runs in the GameCI container; the seat is always given back at the end.
+# On failure, the compiler/activation summary is posted as a comment on the commit.
 
 on:
   push:
@@ -14,7 +19,7 @@ on:
       version:
         description: 'Version number as X.Y.Z (release tag becomes vX.Y.Z)'
         required: true
-        default: '0.1.0'
+        default: '0.1.1'
 
 permissions:
   contents: write
@@ -23,6 +28,10 @@ permissions:
 concurrency:
   group: unity-personal-seat
   cancel-in-progress: false
+
+env:
+  # GameCI editor image for Unity 6000.7.1f1 (Android module, image generation 4).
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.1f1-android-4
 
 jobs:
   build-android:
@@ -53,6 +62,20 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building $TAG"
 
+      - name: Check Unity secrets are set
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Unity secrets missing::Not set on this repository:$missing"
+            exit 1
+          fi
+          echo "Unity e-mail and password secrets are set."
+
       - name: Free disk space on runner
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
@@ -75,20 +98,33 @@ jobs:
           restore-keys: |
             Library-Android-
 
-      # Unity version is read from ProjectSettings/ProjectVersion.txt (6000.7.1f1).
-      # Personal activation uses only the account e-mail and password (no .ulf file).
-      # Secrets required: UNITY_EMAIL, UNITY_PASSWORD. unity-builder v6 activates and returns the seat itself.
-      - name: Build APK with Unity
-        uses: game-ci/unity-builder@v6
+      - name: Build APK in the Unity 6.7 container
+        id: unity
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: auto
-          targetPlatform: Android
-          buildMethod: BuildScript.BuildAndroid
-          versioning: None
-          customParameters: -appVersion ${{ steps.version.outputs.version }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -uo pipefail
+          mkdir -p build-logs
+          docker pull "$UNITY_IMAGE" 2>&1 | tail -n 5
+          # The script itself redacts the e-mail and password from everything it prints.
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e APP_VERSION \
+            --entrypoint /bin/bash \
+            "$UNITY_IMAGE" /project/.github/scripts/unity-activate-build.sh 2>&1 | tee build-logs/docker-run.txt
+          status=${PIPESTATUS[0]}
+          echo "docker run exit: $status"
+          exit "$status"
+        shell: bash
+        env:
+          UNITY_IMAGE: ${{ env.UNITY_IMAGE }}
+
+      - name: Give files back to the runner user
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" || true
 
       - name: Prepare APK file
         id: apk
@@ -134,3 +170,34 @@ jobs:
             gh release create "$TAG" "$APK" --title "Slide Deco ${TAG}" --notes "$NOTES" --target "$GITHUB_SHA"
             echo "Created release $TAG"
           fi
+
+      - name: Upload Unity logs as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-logs-${{ steps.version.outputs.version }}
+          path: build-logs/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Post failure summary on the commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set +e
+          F=build-logs/failure-summary.txt
+          {
+            echo "### Android build failed (run ${GITHUB_RUN_ID}, ${GITHUB_REF_NAME})"
+            echo ""
+            if [ -s "$F" ]; then
+              head -c 50000 "$F"
+            else
+              echo "No summary was written. Docker output tail:"
+              echo ""
+              tail -c 8000 build-logs/docker-run.txt 2>/dev/null || echo "(no docker output)"
+            fi
+          } > /tmp/failure-comment.md
+          gh api "repos/$GH_REPO/commits/$SHA/comments" -F body=@/tmp/failure-comment.md >/dev/null && echo "Posted failure summary on commit $SHA"
