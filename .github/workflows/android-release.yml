@@ -119,8 +119,6 @@ jobs:
           echo "docker run exit: $status"
           exit "$status"
         shell: bash
-        env:
-          UNITY_IMAGE: ${{ env.UNITY_IMAGE }}
 
       - name: Give files back to the runner user
         if: always()
