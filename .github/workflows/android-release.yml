@@ -1,0 +1,135 @@
+name: Build Android APK and Release
+
+# How to use:
+#  1. Go to Actions > "Build Android APK and Release" > "Run workflow", type a version (e.g. 0.1.0).
+#     -> builds the APK and publishes release "v<version>" with the APK attached.
+#  2. Or push a tag like v0.2.0 -> same build, release named after the tag.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number as X.Y.Z (release tag becomes vX.Y.Z)'
+        required: true
+        default: '0.1.0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Resolve version and tag
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v${INPUT_VERSION#v}"
+          fi
+          VERSION="${TAG#v}"
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Version must look like X.Y.Z (got: $VERSION)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building $TAG"
+
+      - name: Free disk space on runner
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Unity Library (Android)
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      # Unity version is read from ProjectSettings/ProjectVersion.txt.
+      # Secrets required: UNITY_LICENSE (.ulf file contents), UNITY_EMAIL, UNITY_PASSWORD.
+      - name: Build APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: auto
+          targetPlatform: Android
+          buildMethod: BuildScript.BuildAndroid
+          versioning: None
+          customParameters: -appVersion ${{ steps.version.outputs.version }}
+
+      - name: Prepare APK file
+        id: apk
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          SRC="build/Android/SlideDeco.apk"
+          if [ ! -f "$SRC" ]; then
+            echo "APK not found at $SRC"
+            find build -maxdepth 3 -print || true
+            exit 1
+          fi
+          mkdir -p release
+          DEST="release/SlideDeco-${TAG}.apk"
+          cp "$SRC" "$DEST"
+          echo "path=$DEST" >> "$GITHUB_OUTPUT"
+          ls -lh release
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlideDeco-APK-${{ steps.version.outputs.version }}
+          path: release/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK: ${{ steps.apk.outputs.path }}
+        run: |
+          set -euo pipefail
+          NOTES="Android APK build ${TAG} (commit ${GITHUB_SHA::7}).
+
+          Install: download SlideDeco-${TAG}.apk on your Android phone, allow installing from this source, then open the file.
+          This build is signed with the Unity debug key (fine for testing and sideloading)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            echo "Updated existing release $TAG"
+          else
+            gh release create "$TAG" "$APK" --title "Slide Deco ${TAG}" --notes "$NOTES" --target "$GITHUB_SHA"
+            echo "Created release $TAG"
+          fi
