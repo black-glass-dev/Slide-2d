@@ -110,6 +110,7 @@ jobs:
           docker pull "$UNITY_IMAGE" 2>&1 | tail -n 5
           # The script itself redacts the e-mail and password from everything it prints.
           docker run --rm \
+            --shm-size=2g \
             -v "$GITHUB_WORKSPACE:/project" \
             -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD -e APP_VERSION \
