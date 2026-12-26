@@ -1,7 +1,7 @@
 name: Build Android APK and Release
 
 # How to use:
-#  1. Go to Actions > "Build Android APK and Release" > "Run workflow", type a version (e.g. 0.1.1).
+#  1. Go to Actions > "Build Android APK and Release" > "Run workflow", type a version (e.g. 0.2.0).
 #     -> builds the APK and publishes release "v<version>" with the APK attached.
 #  2. Or push a tag like v0.2.0 -> same build, release named after the tag.
 #
@@ -19,7 +19,7 @@ on:
       version:
         description: 'Version number as X.Y.Z (release tag becomes vX.Y.Z)'
         required: true
-        default: '0.1.1'
+        default: '0.2.0'
 
 permissions:
   contents: write

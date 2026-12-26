@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Editor-only build pipeline used by GitHub Actions (game-ci/unity-builder)
 /// and by developers locally (Unity menu: Tools > Slide Deco > Build Android APK).
+/// Target: Android, 16:9 landscape, IL2CPP (C++ compiled with the Android NDK), ARM64, APK.
 /// </summary>
 public static class BuildScript
 {
@@ -25,7 +26,7 @@ public static class BuildScript
     /// <summary>Entry point called by CI: -executeMethod BuildScript.BuildAndroid -appVersion X.Y.Z</summary>
     public static void BuildAndroid()
     {
-        string version = GetArgument("-appVersion", "0.1.0");
+        string version = GetArgument("-appVersion", "0.2.0");
 
         ConfigureAndroidPlayerSettings(version);
         EnsureMainScene();
@@ -77,16 +78,24 @@ public static class BuildScript
         PlayerSettings.companyName = CompanyName;
         PlayerSettings.productName = ProductName;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, PackageId);
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+
+        // 16:9 landscape only.
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
 
         PlayerSettings.bundleVersion = version;
         PlayerSettings.Android.bundleVersionCode = ToVersionCode(version);
 
+        // IL2CPP: the game code is converted to C++ and compiled by the Android NDK toolchain.
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
 
-        // Produce a single installable .apk (not an .aab bundle).
+        // One installable .apk (not an .aab bundle).
         EditorUserBuildSettings.buildAppBundle = false;
         EditorUserBuildSettings.development = false;
     }
@@ -130,10 +139,7 @@ public static class BuildScript
     static int ToVersionCode(string version)
     {
         string[] parts = version.Split('.');
-        int major = ParsePart(parts, 0);
-        int minor = ParsePart(parts, 1);
-        int patch = ParsePart(parts, 2);
-        return major * 1000000 + minor * 1000 + patch;
+        return ParsePart(parts, 0) * 1000000 + ParsePart(parts, 1) * 1000 + ParsePart(parts, 2);
     }
 
     static int ParsePart(string[] parts, int index)
