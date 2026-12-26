@@ -19,8 +19,9 @@ on:
 permissions:
   contents: write
 
+# Personal Unity seats are scarce: never run two Unity builds at once, and never cancel one mid-activation.
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: unity-personal-seat
   cancel-in-progress: false
 
 jobs:
@@ -74,12 +75,12 @@ jobs:
           restore-keys: |
             Library-Android-
 
-      # Unity version is read from ProjectSettings/ProjectVersion.txt.
-      # Secrets required: UNITY_LICENSE (.ulf file contents), UNITY_EMAIL, UNITY_PASSWORD.
+      # Unity version is read from ProjectSettings/ProjectVersion.txt (6000.7.1f1).
+      # Personal activation uses only the account e-mail and password (no .ulf file).
+      # Secrets required: UNITY_EMAIL, UNITY_PASSWORD. unity-builder v6 activates and returns the seat itself.
       - name: Build APK with Unity
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@v6
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:

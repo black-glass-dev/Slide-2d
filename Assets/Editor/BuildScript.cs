@@ -106,7 +106,7 @@ public static class BuildScript
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         GameObject game = new GameObject("Game");
-        game.AddComponent<SlideGame>();
+        game.AddComponent<GameApp>();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.Refresh();
