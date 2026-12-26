@@ -34,3 +34,6 @@
 .DS_Store
 Thumbs.db
 sysinfo.txt
+
+# Raw asset packs downloaded from Drive (not committed)
+google_drive/
