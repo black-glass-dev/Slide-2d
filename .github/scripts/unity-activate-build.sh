@@ -18,12 +18,14 @@ APK="$PROJECT/build/Android/SlideDeco.apk"
 mkdir -p "$LOG_DIR"
 : > "$SUMMARY"
 
-# Never print the e-mail or password. Remove those values and any line that names them.
+# Never print the e-mail or password. Only the exact values are replaced, so the rest of the log stays readable.
 redact() {
-  local patterns=(-e password -e token -e secret)
-  if [ "${#UNITY_EMAIL:-0}" -ge 3 ]; then patterns+=(-e "$UNITY_EMAIL"); fi
-  if [ "${#UNITY_PASSWORD:-0}" -ge 4 ]; then patterns+=(-e "$UNITY_PASSWORD"); fi
-  grep -viF "${patterns[@]}" || true
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ -n "${UNITY_EMAIL:-}" ]; then line="${line//"$UNITY_EMAIL"/<email>}"; fi
+    if [ -n "${UNITY_PASSWORD:-}" ]; then line="${line//"$UNITY_PASSWORD"/<password>}"; fi
+    printf '%s\n' "$line"
+  done
 }
 
 fail() {
@@ -67,7 +69,7 @@ act_status=$?
 redact < "$ACT_LOG" | tail -n 40
 if [ "$act_status" -ne 0 ] || ! grep -q 'Activation processed successfully' "$ACT_LOG"; then
   {
-    echo "## Unity activation failed (exit $act_status)"
+    echo "## Unity activation failed (exit $act_status, $(wc -l < "$ACT_LOG") output lines)"
     echo "Check: account password is set (Google-only accounts have none), the account has no 2FA prompt, and no Personal seat is stuck."
     echo ""
     echo "### Activation output (redacted)"
