@@ -77,7 +77,7 @@ public static class WorldBuilder
         RenderSettings.fogColor = sky;
         RenderSettings.fogStartDistance = 28f;
         RenderSettings.fogEndDistance = 95f;
-        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = Themes.Ambient(theme);
 
         if (Sun != null)
