@@ -9,7 +9,8 @@ set -u
 
 PROJECT=/project
 LOG_DIR="$PROJECT/build-logs"
-ACT_LOG="$LOG_DIR/activation.log"
+ACT_RAW="/tmp/unity-activation-raw.log"   # never uploaded
+ACT_LOG="$LOG_DIR/activation.log"           # redacted copy
 BUILD_LOG="$LOG_DIR/unity-build.log"
 SUMMARY="$LOG_DIR/failure-summary.txt"
 APP_VERSION="${APP_VERSION:-0.1.0}"
@@ -20,10 +21,12 @@ mkdir -p "$LOG_DIR"
 
 # Never print the e-mail or password. Only the exact values are replaced, so the rest of the log stays readable.
 redact() {
-  local line
+  local line pw_tail=""
+  if [ -n "${UNITY_PASSWORD:-}" ]; then pw_tail="${UNITY_PASSWORD#@}"; fi
   while IFS= read -r line || [ -n "$line" ]; do
     if [ -n "${UNITY_EMAIL:-}" ]; then line="${line//"$UNITY_EMAIL"/<email>}"; fi
     if [ -n "${UNITY_PASSWORD:-}" ]; then line="${line//"$UNITY_PASSWORD"/<password>}"; fi
+    if [ "${#pw_tail}" -ge 4 ]; then line="${line//"$pw_tail"/<password>}"; fi
     printf '%s\n' "$line"
   done
 }
@@ -56,7 +59,8 @@ seat_taken=0
 return_seat() {
   if [ "$seat_taken" = 1 ]; then
     echo "== Returning the Personal seat"
-    "$LICENSING_CLIENT" --deactivate-all --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | redact | tail -n 15
+    "$LICENSING_CLIENT" --deactivate-all "--username=$UNITY_EMAIL" "--password=$UNITY_PASSWORD" > /tmp/unity-deactivation-raw.log 2>&1
+    redact < /tmp/unity-deactivation-raw.log | tail -n 15
     echo "Seat return finished."
   fi
 }
@@ -64,16 +68,17 @@ trap return_seat EXIT
 
 echo "== Activating Personal seat"
 seat_taken=1
-"$LICENSING_CLIENT" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" > "$ACT_LOG" 2>&1
+"$LICENSING_CLIENT" --activate-all --include-personal "--username=$UNITY_EMAIL" "--password=$UNITY_PASSWORD" > "$ACT_RAW" 2>&1
 act_status=$?
-redact < "$ACT_LOG" | tail -n 40
-if [ "$act_status" -ne 0 ] || ! grep -q 'Activation processed successfully' "$ACT_LOG"; then
+redact < "$ACT_RAW" > "$ACT_LOG"
+tail -n 40 "$ACT_LOG"
+if [ "$act_status" -ne 0 ] || ! grep -q 'Activation processed successfully' "$ACT_RAW"; then
   {
-    echo "## Unity activation failed (exit $act_status, $(wc -l < "$ACT_LOG") output lines)"
+    echo "## Unity activation failed (exit $act_status, $(wc -l < "$ACT_RAW") output lines)"
     echo "Check: account password is set (Google-only accounts have none), the account has no 2FA prompt, and no Personal seat is stuck."
     echo ""
     echo "### Activation output (redacted)"
-    redact < "$ACT_LOG" | tail -n 80
+    tail -n 80 "$ACT_LOG"
   } > "$SUMMARY"
   fail "Activation failed. See the summary."
 fi
