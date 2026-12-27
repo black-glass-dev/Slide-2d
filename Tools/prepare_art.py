@@ -201,6 +201,49 @@ def build_tiles():
     print("tiles", len(TILE_SHEETS))
 
 
+# ---------- Crypt (Kenney Tiny Dungeon, CC0) ----------
+# Dark stone walls and maroon floor, plus a lit torch. The torch is a sprite;
+# its light is a Light 2D in the game, so it is not baked into the backdrop.
+DUNGEON_SRC = os.path.join(ROOT, "google_drive", "tiles", "math-game-main", "assets", "tiny-dungeon", "tilemap.png")
+DUNGEON_TILES = {
+    "tiny_wall_1": (1, 3),
+    "tiny_wall_2": (2, 3),
+    "tiny_floor_1": (0, 0),
+    "tiny_floor_2": (1, 0),
+    "tiny_torch": (5, 2),
+}
+CRYPT_W, CRYPT_H = 576, 324
+CRYPT_WALL_ROWS = 11   # 11 x 16px = 176px of wall, the rest is floor
+
+
+def build_dungeon_tiles():
+    if not os.path.exists(DUNGEON_SRC):
+        raise SystemExit("missing dungeon tile source: " + os.path.relpath(DUNGEON_SRC, ROOT))
+    sheet = Image.open(DUNGEON_SRC).convert("RGBA")
+    tiles = {}
+    for name, (col, row) in DUNGEON_TILES.items():
+        x, y = col * TILE_STEP, row * TILE_STEP
+        tile = sheet.crop((x, y, x + TILE_SIZE, y + TILE_SIZE))
+        tile.save(out_path("Tiles", name + ".png"), optimize=True)
+        tiles[name] = tile
+    print("dungeon tiles", len(tiles))
+    return tiles
+
+
+def build_crypt_backdrop(tiles):
+    import random
+    rng = random.Random(7)                     # same layout every build
+    walls = [tiles["tiny_wall_1"], tiles["tiny_wall_2"]]
+    floors = [tiles["tiny_floor_1"], tiles["tiny_floor_2"]]
+    canvas = Image.new("RGBA", (CRYPT_W, CRYPT_H), (0, 0, 0, 255))
+    for row in range((CRYPT_H + TILE_SIZE - 1) // TILE_SIZE):
+        for col in range((CRYPT_W + TILE_SIZE - 1) // TILE_SIZE):
+            pool = walls if row < CRYPT_WALL_ROWS else floors
+            canvas.paste(rng.choice(pool), (col * TILE_SIZE, row * TILE_SIZE))
+    canvas.save(out_path("Backgrounds", "crypt.png"), optimize=True)
+    print("background crypt", CRYPT_W, "x", CRYPT_H)
+
+
 if __name__ == "__main__":
     build_knights()
     build_skeleton()
@@ -208,4 +251,5 @@ if __name__ == "__main__":
     build_props()
     build_effects()
     build_tiles()
+    build_crypt_backdrop(build_dungeon_tiles())
     print("done ->", os.path.relpath(OUT, ROOT))

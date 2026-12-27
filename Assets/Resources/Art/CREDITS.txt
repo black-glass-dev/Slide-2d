@@ -10,3 +10,11 @@ Effects
 Road tile (Tiles/tiny_dirt_1.png)
   Kenney Tiny Town, CC0 1.0 Universal (public domain). https://kenney.nl/assets/tiny-town
   Taken from the copy in github.com/omirek/math-game (assets/tiny-town).
+
+Crypt backdrop and torch (Backgrounds/crypt.png, Tiles/tiny_wall_*, tiny_floor_*, tiny_torch)
+  Kenney Tiny Dungeon, CC0 1.0 Universal. https://kenney.nl/assets/tiny-dungeon
+  Taken from the copy in github.com/omirek/math-game (assets/tiny-dungeon).
+
+Title font (Fonts/Cinzel-*.ttf)
+  Cinzel by Natanael Gama, SIL Open Font License 1.1. Licence text: Fonts/OFL-Cinzel.txt
+  https://github.com/google/fonts/tree/main/ofl/cinzel

@@ -37,6 +37,7 @@ public class GameSession
         cam = camera;
         Arena = new Stage(world);
         Player = new Hero(Arena.Root, heroDef, new Vector2(-5.2f, -2.4f));
+        Lighting.AddLantern(Arena.Root);
 
         int goblins = Mathf.RoundToInt(world.enemyCount * world.goblinPercent / 100f);
         List<bool> kinds = new List<bool>();
@@ -103,6 +104,8 @@ public class GameSession
         }
         Cleanup();
         Fx.Tick(frameDt);
+        Lighting.Tick();
+        Lighting.FollowLantern(Player.Pos);
         UpdateShake(frameDt);
     }
 
@@ -298,6 +301,7 @@ public class GameSession
             cam.transform.localPosition = new Vector3(0f, 0f, -10f);
         }
         Fx.Clear();
+        Lighting.Clear();
         Arena.Dispose();
     }
 }

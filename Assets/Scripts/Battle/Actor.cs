@@ -28,6 +28,7 @@ public abstract class Actor
         Root.transform.SetParent(parent, false);
         Root.transform.localScale = Vector3.one * scale;
         Sr = Root.AddComponent<SpriteRenderer>();
+        Lighting.Apply(Sr);
         baseOrder = order;
     }
 

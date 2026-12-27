@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The arena: a 16:9 background, a tiled dirt road across the fighting floor, and
-/// decorations (trees, bushes, rocks) sized against the knight.
+/// The arena: a 16:9 background, the lights, and what stands in them.
+/// Forest, Mountain and Ashen get a tiled dirt road and trees, bushes and rocks.
+/// The Sunken Crypt gets stone walls, three torches and no props.
 ///
 /// Scale rule: the knight is about 1.8 units tall on a 9-unit screen. Trees are about
 /// twice the knight's height, bushes and rocks about the knight's waist and chest.
@@ -24,13 +25,23 @@ public class Stage
     const float RoadTile = 0.8f;
     const float RoadTop = -2.4f;
 
+    // The crypt backdrop is 576 px of 16 px tiles across 16 units, so one tile is 0.444 units.
+    const float DungeonTile = 16f * 16f / 576f;
+    static readonly Vector2[] TorchFeet =
+    {
+        new Vector2(-5.5f, 0.25f),
+        new Vector2(0f, 0.25f),
+        new Vector2(5.5f, 0.25f),
+    };
+
     public readonly Transform Root;
 
     public Stage(WorldDef world)
     {
         Root = new GameObject("Stage").transform;
+        Theme theme = world.ThemeValue;
 
-        Sprite bg = Art.Single("Backgrounds/" + WorldDef.ArtKey(world.ThemeValue));
+        Sprite bg = Art.Single("Backgrounds/" + WorldDef.ArtKey(theme));
         if (bg != null)
         {
             GameObject go = new GameObject("Background");
@@ -38,13 +49,22 @@ public class Stage
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = bg;
             sr.sortingOrder = -1000;
+            Lighting.Apply(sr);
             // Stretch the 16:9 art to exactly the 16x9 world units the camera shows.
             Vector2 size = bg.bounds.size;
             go.transform.localScale = new Vector3(16f / size.x, 9f / size.y, 1f);
         }
 
-        PlaceRoad();
-        PlaceDecor(world);
+        Lighting.Setup(Root, theme);
+        if (theme == Theme.Crypt)
+        {
+            PlaceTorches();
+        }
+        else
+        {
+            PlaceRoad();
+            PlaceDecor(world);
+        }
     }
 
     /// <summary>Camera for the 16:9 view: orthographic, 9 units tall, letterboxed to the reference area.</summary>
@@ -84,7 +104,25 @@ public class Stage
                 SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = tile;
                 sr.sortingOrder = -900;
+                Lighting.Apply(sr);
             }
+        }
+    }
+
+    void PlaceTorches()
+    {
+        Sprite torch = Art.Single("Tiles/tiny_torch");
+        if (torch == null)
+        {
+            return;
+        }
+        // Two tiles tall, mounted on the wall above the floor line.
+        float scale = 2f * DungeonTile / torch.bounds.size.x;
+        foreach (Vector2 feet in TorchFeet)
+        {
+            Place(torch, feet.x, feet.y, -100, scale);
+            // The flame sits near the top of the sprite.
+            Lighting.AddTorch(Root, new Vector2(feet.x, feet.y + DungeonTile * 1.4f));
         }
     }
 
@@ -143,6 +181,7 @@ public class Stage
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
         sr.sortingOrder = order - Mathf.RoundToInt(feetY * 10f);
+        Lighting.Apply(sr);
     }
 
     public void Dispose()

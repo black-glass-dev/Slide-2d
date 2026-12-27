@@ -34,6 +34,7 @@ public static class Fx
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sortingOrder = order;
         sr.sprite = frames[0];
+        Lighting.Apply(sr);
 
         Live.Add(new Playing { Go = go, Sr = sr, Anim = new SpriteAnim(frames, Fps, false) });
     }

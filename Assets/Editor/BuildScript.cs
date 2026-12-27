@@ -29,6 +29,7 @@ public static class BuildScript
         string version = GetArgument("-appVersion", "0.2.0");
 
         ConfigureAndroidPlayerSettings(version);
+        RenderSetup.Ensure();      // URP 2D pipeline + lit sprite material, before the player is built
         EnsureMainScene();
 
         string outputDir = Path.Combine(ProjectRoot, "build", "Android");

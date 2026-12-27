@@ -29,6 +29,11 @@ public class GameApp : MonoBehaviour
     bool stylesReady;
     Texture2D white;
     Texture2D circle;
+    Texture2D frameTex;       // stone-and-gold button, idle
+    Texture2D frameHover;     // same, lit crimson
+    Texture2D glow;           // soft warm halo behind the knight
+    Texture2D vignette;       // dark edges over every screen
+    Font titleFont;           // Cinzel (OFL) for headings and buttons
     GUIStyle titleStyle, headStyle, bodyStyle, smallStyle, leftStyle;
     GUIStyle buttonStyle, smallButtonStyle, rowStyle, fieldStyle;
     GUIStyle hudLeft, hudCenter, controlLabel;
@@ -138,6 +143,8 @@ public class GameApp : MonoBehaviour
             case Page.Outro: DrawOutro(); break;
         }
         GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(0, 0, 1920, 1080), vignette);
+        GUI.color = Color.white;
         GUI.matrix = Matrix4x4.identity;
     }
 
@@ -226,15 +233,20 @@ public class GameApp : MonoBehaviour
 
     void DrawHome()
     {
-        DrawBackdrop(WorldDef.ArtKey(Theme.Forest));
-        GUI.Label(new Rect(0, 150, 1920, 180), "SLIDE DECO", titleStyle);
-        GUI.Label(new Rect(0, 330, 1920, 60), "a pixel knight adventure", bodyStyle);
+        DrawBackdrop(WorldDef.ArtKey(Theme.Crypt));
+        Box(new Rect(0, 0, 1920, 1080), new Color(0f, 0f, 0f, 0.25f));
+        GUI.Label(new Rect(0, 120, 1920, 190), "SLIDE DECO", titleStyle);
+        GUI.Label(new Rect(0, 320, 1920, 60), "a pixel knight in the sunken crypt", smallStyle);
+
+        // A warm halo behind the knight, the way a torch lights a figure in a dark hall.
+        GUI.color = new Color(1f, 0.6f, 0.3f, 0.45f);
+        GUI.DrawTexture(new Rect(1190, 360, 580, 580), glow);
+        GUI.color = Color.white;
+        DrawSprite(new Rect(1330, 470, 300, 300), CurrentFrame("Characters/knight1/idle"));
 
         if (Button(new Rect(660, 460, 600, 120), "Play Game")) GoTo(Page.Worlds);
         if (Button(new Rect(660, 610, 600, 120), "Create Game")) GoTo(Page.CreateWorld);
         if (Button(new Rect(660, 760, 600, 120), "Quit")) Application.Quit();
-
-        DrawSprite(new Rect(1380, 520, 360, 360), CurrentFrame("Characters/knight1/idle"));
     }
 
     void DrawWorlds()
@@ -300,7 +312,7 @@ public class GameApp : MonoBehaviour
         DrawRowLabel(380, "Theme");
         if (Button(new Rect(980, 380, 620, 80), WorldDef.LabelOf(draft.ThemeValue)))
         {
-            draft.theme = (draft.theme + 1) % 3;
+            draft.theme = (draft.theme + 1) % WorldDef.ThemeCount;
         }
 
         DrawRowLabel(500, "Enemies");
@@ -493,24 +505,133 @@ public class GameApp : MonoBehaviour
         stylesReady = true;
         white = Texture2D.whiteTexture;
         circle = MakeCircle(128);
+        frameTex = MakeFrame(false);
+        frameHover = MakeFrame(true);
+        glow = MakeGlow(128);
+        vignette = MakeVignette(128);
 
-        titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 130, fontStyle = FontStyle.Bold };
-        titleStyle.normal.textColor = new Color(1f, 0.9f, 0.55f);
-        headStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 70, fontStyle = FontStyle.Bold };
-        headStyle.normal.textColor = Color.white;
+        // Cinzel (SIL OFL): a Roman-capital serif for the title, headings and buttons.
+        // Resources.Load returns null if the font is missing, and Unity then uses its default.
+        titleFont = Resources.Load<Font>("Fonts/Cinzel-Black");
+        Font boldFont = Resources.Load<Font>("Fonts/Cinzel-Bold");
+
+        Color gold = new Color(0.92f, 0.78f, 0.48f);
+        Color bone = new Color(0.94f, 0.91f, 0.85f);
+
+        titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 150, fontStyle = FontStyle.Bold, font = titleFont };
+        titleStyle.normal.textColor = gold;
+        headStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 70, fontStyle = FontStyle.Bold, font = titleFont };
+        headStyle.normal.textColor = bone;
         bodyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 38, wordWrap = true };
-        bodyStyle.normal.textColor = Color.white;
+        bodyStyle.normal.textColor = bone;
         smallStyle = new GUIStyle(bodyStyle) { fontSize = 30 };
         leftStyle = new GUIStyle(bodyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 42 };
-        buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 50, fontStyle = FontStyle.Bold };
-        smallButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 34, fontStyle = FontStyle.Bold };
-        rowStyle = new GUIStyle(GUI.skin.button) { fontSize = 34, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(36, 36, 12, 12), wordWrap = true };
+        buttonStyle = FrameStyle(50, gold, boldFont);
+        smallButtonStyle = FrameStyle(34, gold, boldFont);
+        rowStyle = FrameStyle(34, gold, boldFont);
+        rowStyle.alignment = TextAnchor.MiddleLeft;
+        rowStyle.padding = new RectOffset(36, 36, 12, 12);
+        rowStyle.wordWrap = true;
         fieldStyle = new GUIStyle(GUI.skin.textField) { fontSize = 46, alignment = TextAnchor.MiddleLeft };
         hudLeft = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontSize = 36, fontStyle = FontStyle.Bold };
-        hudLeft.normal.textColor = Color.white;
+        hudLeft.normal.textColor = bone;
         hudCenter = new GUIStyle(hudLeft) { alignment = TextAnchor.MiddleCenter };
         controlLabel = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 34, fontStyle = FontStyle.Bold };
-        controlLabel.normal.textColor = Color.white;
+        controlLabel.normal.textColor = bone;
+    }
+
+    GUIStyle FrameStyle(int size, Color text, Font font)
+    {
+        GUIStyle s = new GUIStyle(GUI.skin.button)
+        {
+            fontSize = size,
+            fontStyle = FontStyle.Bold,
+            font = font,
+            border = new RectOffset(4, 4, 4, 4),
+            padding = new RectOffset(20, 20, 8, 8)
+        };
+        s.normal.background = frameTex;
+        s.focused.background = frameTex;
+        s.hover.background = frameHover;
+        s.active.background = frameHover;
+        s.normal.textColor = text;
+        s.focused.textColor = text;
+        s.hover.textColor = Color.white;
+        s.active.textColor = Color.white;
+        return s;
+    }
+
+    /// <summary>A 16px stone frame: gold edge, dark fill (crimson when hovered). Scaled with the GUI border.</summary>
+    static Texture2D MakeFrame(bool hover)
+    {
+        const int size = 16;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color32 gold = new Color32(230, 196, 122, 255);
+        Color32 edge = new Color32(64, 42, 28, 255);
+        Color32 fill = hover ? new Color32(104, 24, 28, 250) : new Color32(26, 18, 22, 245);
+        Color32[] px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool outer = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
+                bool inner = x == 2 || y == 2 || x == size - 3 || y == size - 3;
+                px[y * size + x] = outer ? gold : (inner ? edge : fill);
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        return tex;
+    }
+
+    /// <summary>A white radial falloff; tint it with GUI.color.</summary>
+    static Texture2D MakeGlow(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        float r = size * 0.5f;
+        Color32[] px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - r) / r;
+                float dy = (y + 0.5f - r) / r;
+                float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                float a = (1f - d) * (1f - d);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        return tex;
+    }
+
+    /// <summary>Dark corners that fade to clear in the middle. Stretched over the full screen.</summary>
+    static Texture2D MakeVignette(int size)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        float r = size * 0.5f;
+        Color32[] px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - r) / r;
+                float dy = (y + 0.5f - r) / r;
+                float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / 1.414f);
+                float a = Mathf.SmoothStep(0.45f, 1f, d) * 0.7f;
+                px[y * size + x] = new Color32(6, 4, 8, (byte)(a * 255f));
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        return tex;
     }
 
     static Texture2D MakeCircle(int size)
