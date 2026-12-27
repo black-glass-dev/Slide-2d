@@ -26,8 +26,14 @@ A 2D pixel-art knight game for Android. 16:9 landscape, built with Unity 6.7 LTS
 - `Assets/Scripts/UI/GameApp.cs`: all screens (IMGUI, 1920x1080 reference).
 - `Assets/Editor/SpriteImportPostprocessor.cs`: pixel-art import rules and frame slicing.
 - `Assets/Editor/BuildScript.cs`: Android build (landscape, IL2CPP, ARM64, APK).
-- `Assets/Resources/Art/`: game-ready sprites (committed).
+- `Assets/Resources/Art/`: game-ready sprites, tiles and effects (committed).
 - `Tools/prepare_art.py`: turns the raw craftpix packs into `Assets/Resources/Art`. Put the unzipped packs in `google_drive/x/` (not committed) and run `python3 Tools/prepare_art.py`.
+
+## Art, scale and credits
+- **One scale rule:** the knight is about 1.8 units tall on a 9-unit screen. Trees are about twice the knight's height (2.2x their art size), bushes and rocks sit at the knight's waist and chest (1.6x and 1.2x). Backgrounds fill the 16:9 screen exactly.
+- **Road:** two rows of Kenney Tiny Town dirt tiles (CC0) run across the fighting floor.
+- **Effects:** the craftpix cartoon smoke explosion plays when a fallen enemy is removed.
+- Licenses and sources are listed in `Assets/Resources/Art/CREDITS.txt`.
 
 ## Build the APK
 - **Automatic:** push a tag such as `v0.2.0`, or run the "Build Android APK and Release" workflow. The APK is attached to the GitHub Release.

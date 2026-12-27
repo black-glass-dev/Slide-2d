@@ -1,0 +1,12 @@
+Slide Deco art credits
+
+Characters, backgrounds, trees, bushes, rocks, clouds
+  craftpix.net free packs (knight, skeleton, nature, mountain, post-apocalyptic
+  backgrounds, trees, bushes, rocks). Free license: https://craftpix.net/file-licenses/
+
+Effects
+  craftpix.net Cartoon Smoke Effects (free pack). Free license: https://craftpix.net/file-licenses/
+
+Road tile (Tiles/tiny_dirt_1.png)
+  Kenney Tiny Town, CC0 1.0 Universal (public domain). https://kenney.nl/assets/tiny-town
+  Taken from the copy in github.com/omirek/math-game (assets/tiny-town).

@@ -6,11 +6,13 @@ using UnityEngine;
 /// Import rules for the pixel art in Assets/Resources/Art:
 /// point filtering (crisp pixels), no mipmaps, 128 pixels per unit.
 /// Character strips are sliced into square frames (cell = strip height), pivot at the feet.
+/// Effect strips (Art/Effects) are sliced the same way with the pivot at the centre.
 /// </summary>
 public class SpriteImportPostprocessor : AssetPostprocessor
 {
     const string ArtRoot = "Assets/Resources/Art/";
     const string CharactersRoot = ArtRoot + "Characters/";
+    const string EffectsRoot = ArtRoot + "Effects/";
 
     void OnPreprocessTexture()
     {
@@ -30,7 +32,8 @@ public class SpriteImportPostprocessor : AssetPostprocessor
         imp.maxTextureSize = 2048;
         imp.textureCompression = TextureImporterCompression.Compressed;
 
-        if (assetPath.StartsWith(CharactersRoot))
+        bool effect = assetPath.StartsWith(EffectsRoot);
+        if (assetPath.StartsWith(CharactersRoot) || effect)
         {
             Vector2Int size = ReadPngSize(assetPath);
             int cell = Mathf.Max(1, size.y);
@@ -43,7 +46,8 @@ public class SpriteImportPostprocessor : AssetPostprocessor
                 {
                     name = baseName + "_" + i,
                     rect = new Rect(i * cell, 0, cell, cell),
-                    pivot = new Vector2(0.5f, 0f),
+                    // Characters stand on their feet; effects are centred.
+                    pivot = effect ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, 0f),
                     alignment = (int)SpriteAlignment.Custom
                 };
             }

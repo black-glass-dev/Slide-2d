@@ -102,6 +102,7 @@ public class GameSession
             Enemies[i].Tick(dt);
         }
         Cleanup();
+        Fx.Tick(frameDt);
         UpdateShake(frameDt);
     }
 
@@ -257,6 +258,8 @@ public class GameSession
         {
             if (Enemies[i].CorpseDone)
             {
+                // The fallen enemy puffs away in smoke instead of vanishing.
+                Fx.SmokeBurst(Arena.Root, Enemies[i].Pos, 1.4f, 300);
                 Enemies[i].Remove();
                 Enemies.RemoveAt(i);
             }
@@ -294,6 +297,7 @@ public class GameSession
         {
             cam.transform.localPosition = new Vector3(0f, 0f, -10f);
         }
+        Fx.Clear();
         Arena.Dispose();
     }
 }

@@ -12,6 +12,8 @@ Output layout:
     Art/Characters/<knightN|skeleton>/<anim>.png   horizontal strip, every frame 128x128
     Art/Backgrounds/<forest|mountain|ashen>.png     576x324 (16:9), layers composited
     Art/Props/<kind>_<n>.png                        single trees, bushes, rocks
+    Art/Effects/smoke_explosion.png                 horizontal strip, 128x128 frames
+    Art/Tiles/tiny_dirt_1.png                       16x16 road tile (Kenney Tiny Town, CC0)
 """
 import glob
 import os
@@ -165,9 +167,45 @@ def build_props():
     print("props: trees %d, bushes %d, rocks %d" % (len(trees), len(bushes), len(rocks)))
 
 
+# ---------- Effects (craftpix cartoon smoke pack, 800px frames) ----------
+def build_effects():
+    # The smoke pack unzips straight into google_drive/x/ (no id prefix).
+    folder = os.path.join(SRC, "Smoke Explosion", "PNG")
+    files = sorted(glob.glob(os.path.join(folder, "*.png")), key=natural_key)
+    if not files:
+        raise SystemExit("missing smoke explosion frames in google_drive/x/Smoke Explosion/PNG")
+    frames = [Image.open(f).convert("RGBA").resize((FRAME, FRAME), Image.LANCZOS) for f in files]
+    save_strip(frames, out_path("Effects", "smoke_explosion.png"))
+
+
+# ---------- Tiles (Kenney Tiny Town, CC0, 16px tiles on a 17px grid) ----------
+# Source: github.com/omirek/math-game (assets/tiny-town/tilemap.png), unzipped to
+# google_drive/tiles/math-game-main/assets/tiny-town/tilemap.png (not committed).
+TILE_SRC = os.path.join(ROOT, "google_drive", "tiles", "math-game-main", "assets", "tiny-town", "tilemap.png")
+TILE_STEP = 17   # 16px tile + 1px gap
+TILE_SIZE = 16
+# Cells picked for plain, un-bordered fill (col, row). The road uses tiny_dirt_1.
+TILE_SHEETS = {
+    "tiny_dirt_1": (4, 3),
+}
+
+
+def build_tiles():
+    if not os.path.exists(TILE_SRC):
+        raise SystemExit("missing tile source: " + os.path.relpath(TILE_SRC, ROOT))
+    sheet = Image.open(TILE_SRC).convert("RGBA")
+    for name, (col, row) in TILE_SHEETS.items():
+        x, y = col * TILE_STEP, row * TILE_STEP
+        tile = sheet.crop((x, y, x + TILE_SIZE, y + TILE_SIZE))
+        tile.save(out_path("Tiles", name + ".png"), optimize=True)
+    print("tiles", len(TILE_SHEETS))
+
+
 if __name__ == "__main__":
     build_knights()
     build_skeleton()
     build_backgrounds()
     build_props()
+    build_effects()
+    build_tiles()
     print("done ->", os.path.relpath(OUT, ROOT))
